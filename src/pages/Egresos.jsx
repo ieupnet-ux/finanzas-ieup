@@ -200,7 +200,15 @@ export default function Egresos() {
     e.preventDefault();
 
     const { data: { user } } = await supabase.auth.getUser();
-    const usuarioId = user?.id ?? null;
+    let usuarioId = null;
+    if (user?.id) {
+      const { data: usuarioRow } = await supabase
+        .from('usuarios')
+        .select('id')
+        .eq('auth_id', user.id)
+        .single();
+      usuarioId = usuarioRow?.id ?? null;
+    }
 
     if (editingId) {
       const { error } = await supabase.from('movimientos').update({
