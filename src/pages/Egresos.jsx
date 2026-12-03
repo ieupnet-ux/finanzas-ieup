@@ -198,7 +198,10 @@ export default function Egresos() {
 
   const handleAddEgreso = async (e) => {
     e.preventDefault();
-    
+
+    const { data: { user } } = await supabase.auth.getUser();
+    const usuarioId = user?.id ?? null;
+
     if (editingId) {
       const { error } = await supabase.from('movimientos').update({
         monto: parseFloat(formData.monto),
@@ -209,7 +212,8 @@ export default function Egresos() {
         evento_id: formData.evento_id || null,
         ubicacion: formData.ubicacion,
         detalle: formData.detalle,
-        fecha: formData.fecha
+        fecha: formData.fecha,
+        usuario_id: usuarioId
       }).eq('id', editingId);
 
       if (error) {
@@ -231,7 +235,8 @@ export default function Egresos() {
         ubicacion: formData.ubicacion,
         detalle: formData.detalle,
         tipo: 'egreso',
-        fecha: formData.fecha
+        fecha: formData.fecha,
+        usuario_id: usuarioId
       });
 
       if (error) {
