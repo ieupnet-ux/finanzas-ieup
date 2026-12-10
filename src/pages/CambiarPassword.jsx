@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../services/supabaseClient';
 import { Lock, ShieldCheck, LogOut } from 'lucide-react';
 
-export default function CambiarPassword({ usuario, onSuccess, onLogout }) {
+export default function CambiarPassword({ usuario, onSuccess, onLogout, recuperacion = false }) {
   const [password1, setPassword1] = useState('');
   const [password2, setPassword2] = useState('');
   const [loading, setLoading] = useState(false);
@@ -43,9 +43,13 @@ export default function CambiarPassword({ usuario, onSuccess, onLogout }) {
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
           <ShieldCheck className="w-16 h-16 mx-auto text-gold mb-4" />
-          <h1 className="text-3xl font-bold text-gold mb-2">Cambio de contraseña</h1>
+          <h1 className="text-3xl font-bold text-gold mb-2">
+            {recuperacion ? 'Restablecer contraseña' : 'Cambio de contraseña'}
+          </h1>
           <p className="text-cream text-sm">
-            Bienvenido/a{usuario?.nombre ? `, ${usuario.nombre}` : ''}. Por seguridad, elegí una nueva contraseña personal antes de continuar.
+            {recuperacion
+              ? `Hola${usuario?.nombre ? `, ${usuario.nombre}` : ''}. Elegí la contraseña nueva con la que vas a ingresar de ahora en adelante.`
+              : `Bienvenido/a${usuario?.nombre ? `, ${usuario.nombre}` : ''}. Por seguridad, elegí una nueva contraseña personal antes de continuar.`}
           </p>
         </div>
 

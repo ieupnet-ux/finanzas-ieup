@@ -2,11 +2,46 @@ import { useState } from 'react';
 import { supabase } from '../services/supabaseClient';
 import { Mail, Lock } from 'lucide-react';
 
-export default function Login({ onSuccess }) {
+export default function Login({ onSuccess, aviso = '' }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(aviso);
+  const [modo, setModo] = useState('login'); // 'login' | 'recuperar'
+  const [enviado, setEnviado] = useState(false);
+
+  const handleRecuperar = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        { redirectTo: window.location.origin }
+      );
+
+      // Si el email no existe Supabase no devuelve error (así no se puede
+      // averiguar qué correos están registrados). Solo mostramos errores reales.
+      if (resetError) {
+        if (resetError.status === 429) {
+          throw new Error('Pediste demasiados correos seguidos. Esperá unos minutos y probá de nuevo.');
+        }
+        throw new Error('No se pudo enviar el correo. Probá de nuevo en un rato.');
+      }
+      setEnviado(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const volverALogin = () => {
+    setModo('login');
+    setEnviado(false);
+    setError('');
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -47,6 +82,70 @@ export default function Login({ onSuccess }) {
         </div>
 
         <div className="card bg-white">
+          {modo === 'recuperar' ? (
+            enviado ? (
+              <div className="space-y-4">
+                <div className="p-3 rounded-lg text-sm bg-green-100 text-green-800">
+                  Si <strong>{email}</strong> está registrado, te enviamos un correo con un enlace para elegir una contraseña nueva.
+                </div>
+                <p className="text-xs text-gray-500">
+                  Revisá también la carpeta de spam. El enlace dura poco tiempo.
+                </p>
+                <button
+                  type="button"
+                  onClick={volverALogin}
+                  className="w-full text-sm text-gray-600 hover:text-navy"
+                >
+                  Volver a iniciar sesión
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleRecuperar} className="space-y-4">
+                {error && (
+                  <div className="p-3 rounded-lg text-sm bg-red-100 text-red-800">
+                    {error}
+                  </div>
+                )}
+
+                <p className="text-sm text-gray-600">
+                  Escribí tu correo y te enviamos un enlace para crear una contraseña nueva.
+                </p>
+
+                <div>
+                  <label className="block text-sm font-semibold text-navy mb-2">
+                    <Mail className="inline mr-2" size={18} />
+                    Correo Electrónico
+                  </label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="input-field"
+                    placeholder="tu@correo.com"
+                    required
+                    autoComplete="email"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="btn-primary w-full disabled:opacity-50"
+                >
+                  {loading ? 'Enviando...' : 'Enviarme el enlace'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={volverALogin}
+                  className="w-full text-sm text-gray-600 hover:text-navy"
+                >
+                  Volver
+                </button>
+              </form>
+            )
+          ) : (
+          <>
           <form onSubmit={handleLogin} className="space-y-4">
             {error && (
               <div className="p-3 rounded-lg text-sm bg-red-100 text-red-800">
@@ -95,9 +194,15 @@ export default function Login({ onSuccess }) {
             </button>
           </form>
 
-          <p className="text-center text-xs text-gray-500 mt-4">
-            ¿Olvidaste tu contraseña? Consultá con el administrador.
-          </p>
+          <button
+            type="button"
+            onClick={() => { setModo('recuperar'); setError(''); }}
+            className="block w-full text-center text-xs text-gray-500 hover:text-navy mt-4 underline"
+          >
+            ¿Olvidaste tu contraseña?
+          </button>
+          </>
+          )}
         </div>
 
         <p className="text-center text-cream text-xs mt-6">

@@ -11,9 +11,16 @@ const esRutaPublica = () =>
   window.location.pathname === '/informe-publico' ||
   window.location.search.includes('informe-publico');
 
+// El enlace del correo de recuperación trae los datos en el hash de la URL.
+// Se lee acá, al cargar el módulo, porque Supabase limpia el hash enseguida.
+const HASH_INICIAL = window.location.hash;
+const ENLACE_RECUPERACION = /type=recovery/.test(HASH_INICIAL);
+const ENLACE_VENCIDO = /error_code=otp_expired|error=access_denied/.test(HASH_INICIAL);
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [usuarioApp, setUsuarioApp] = useState(null);
+  const [recuperando, setRecuperando] = useState(ENLACE_RECUPERACION);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [loading, setLoading] = useState(true);
   const rutaPublica = esRutaPublica();
@@ -23,7 +30,8 @@ export default function App() {
     if (rutaPublica) return;
     checkSession();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') setRecuperando(true);
       setSession(session);
       if (session?.user) {
         cargarUsuarioApp(session.user.id);
@@ -58,6 +66,9 @@ export default function App() {
       setSession(session);
       if (session?.user) {
         await cargarUsuarioApp(session.user.id);
+      } else {
+        // Enlace vencido o ya usado: no hay sesión, así que no hay nada que restablecer
+        setRecuperando(false);
       }
     } catch (error) {
       console.error('Error al leer la sesión:', error);
@@ -97,6 +108,9 @@ export default function App() {
   };
 
   const handlePasswordChanged = async () => {
+    setRecuperando(false);
+    // Limpiar el hash de la URL para que el enlace no quede a la vista
+    window.history.replaceState({}, '', window.location.pathname);
     if (session?.user) await cargarUsuarioApp(session.user.id);
   };
 
@@ -112,7 +126,12 @@ export default function App() {
   }
 
   if (!session) {
-    return <Login onSuccess={checkSession} />;
+    return (
+      <Login
+        onSuccess={checkSession}
+        aviso={ENLACE_VENCIDO ? 'El enlace venció o ya fue usado. Pedí uno nuevo con "¿Olvidaste tu contraseña?".' : ''}
+      />
+    );
   }
 
   if (!usuarioApp) {
@@ -126,9 +145,10 @@ export default function App() {
     );
   }
 
-  if (usuarioApp.debe_cambiar_password) {
+  if (recuperando || usuarioApp.debe_cambiar_password) {
     return (
       <CambiarPassword
+        recuperacion={recuperando}
         usuario={usuarioApp}
         onSuccess={handlePasswordChanged}
         onLogout={handleLogout}
