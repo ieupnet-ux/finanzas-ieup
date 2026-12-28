@@ -170,7 +170,7 @@ export default function Auditoria({ usuario }) {
       }
       return true;
     });
-  }, [logs, periodo, usuarioFiltro, operacionFiltro]);
+  }, [logs, periodo, usuarioFiltro, operacionFiltro, temploFiltro, cajaFiltro]);
 
   useEffect(() => { setPagina(1); }, [periodo, usuarioFiltro, operacionFiltro, temploFiltro, cajaFiltro]);
 
