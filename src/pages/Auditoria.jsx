@@ -38,6 +38,20 @@ const fmtFechaCorta = (s) => {
   return isNaN(d) ? String(s) : d.toLocaleDateString('es-AR');
 };
 
+// Ediciones en las que solo cambió el operador (por ejemplo, al completar el usuario
+// de movimientos viejos de forma masiva): no son cambios reales de datos.
+const soloCambioDeOperador = (log) => {
+  if (log.tipo_operacion !== 'UPDATE') return false;
+  const ant = log.datos_anteriores;
+  const nue = log.datos_nuevos;
+  if (!ant || !nue) return false;
+  const sinOperador = (o) => {
+    const { usuario_id, ...resto } = o;
+    return JSON.stringify(Object.keys(resto).sort().map(k => [k, resto[k]]));
+  };
+  return sinOperador(ant) === sinOperador(nue);
+};
+
 export default function Auditoria({ usuario }) {
   const [logs, setLogs] = useState([]);
   const [usuarios, setUsuarios] = useState([]);
@@ -68,16 +82,18 @@ export default function Auditoria({ usuario }) {
     setLoading(true);
 
     // Traer logs en lotes de 1000 (Supabase limita a 1000 por query)
+    // Se descartan las ediciones donde solo cambió el operador y se sigue cargando
+    // hasta juntar 6.000 registros reales (máximo 15 lotes).
     let todosLogs = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 15; i++) {
       const { data } = await supabase
         .from('auditoria')
         .select('*')
         .order('fecha', { ascending: false })
         .range(i * 1000, (i + 1) * 1000 - 1);
       if (!data || data.length === 0) break;
-      todosLogs = todosLogs.concat(data);
-      if (data.length < 1000) break;
+      todosLogs = todosLogs.concat(data.filter(l => !soloCambioDeOperador(l)));
+      if (data.length < 1000 || todosLogs.length >= 6000) break;
     }
 
     const [usuariosRes, templosRes, cajasRes, revisoresRes] = await Promise.all([
