@@ -105,6 +105,7 @@ function rangoPeriodo(periodo, desde, hasta) {
 export default function Reportes() {
   const [movimientos, setMovimientos] = useState([]);
   const [auditoriaMap, setAuditoriaMap] = useState({});
+  const [usuariosPorId, setUsuariosPorId] = useState({});
   const [templos, setTemplos] = useState([]);
   const [cajas, setCajas] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -126,11 +127,12 @@ export default function Reportes() {
 
   const loadData = async () => {
     try {
-      const [movs, tempRes, cajasData, rpcRes] = await Promise.all([
+      const [movs, tempRes, cajasData, rpcRes, usrRes] = await Promise.all([
         fetchTodosMovimientos(),
         supabase.from('templos').select('*'),
         fetchCajas(),
         supabase.rpc('get_usuarios_movimientos'),
+        supabase.from('usuarios').select('id, nombre'),
       ]);
       setMovimientos(movs.reverse());
       setTemplos(tempRes.data || []);
@@ -141,6 +143,9 @@ export default function Reportes() {
         if (row.movimiento_id) mapa[row.movimiento_id] = row.nombre_usuario;
       });
       setAuditoriaMap(mapa);
+      const porId = {};
+      (usrRes.data || []).forEach(u => { porId[u.id] = u.nombre; });
+      setUsuariosPorId(porId);
     } catch (e) {
       console.error(e);
     } finally {
@@ -252,7 +257,8 @@ export default function Reportes() {
     `${SYMBOLS[moneda] || '$'} ${(n || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   const nombreTemplo = (id) => id ? (templos.find(t => t.id === id)?.nombre || '—') : '—';
-  const nombreUsuario = (movId) => auditoriaMap[movId] || '—';
+  // Operador que registró: primero el usuario guardado en el movimiento, y si falta, la auditoría
+  const nombreUsuario = (m) => usuariosPorId[m.usuario_id] || auditoriaMap[m.id] || '—';
 
   const exportarCSV = () => {
     const data = filtrados.map(m => ({
@@ -457,7 +463,7 @@ export default function Reportes() {
                         <td className="p-3 text-xs">{LABELS[m.ubicacion] || m.ubicacion || '—'}</td>
                         <td className="p-3 text-xs">{nombreTemplo(m.templo_id)}</td>
                         <td className="p-3 text-gray-600 text-xs">{m.detalle || '—'}</td>
-                        <td className="p-3 text-xs text-gray-500">{nombreUsuario(m.id)}</td>
+                        <td className="p-3 text-xs text-gray-500">{nombreUsuario(m)}</td>
                       </tr>
                     ))
                   )}

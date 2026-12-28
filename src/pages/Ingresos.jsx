@@ -121,7 +121,7 @@ export default function Ingresos() {
   // Operador que registró cada movimiento: { porMov: {movimiento_id: nombre}, porId: {usuario_id: nombre} }
   const [usuariosMov, setUsuariosMov] = useState({ porMov: {}, porId: {} });
   const operadorDe = (m) =>
-    usuariosMov.porMov[m.id] || usuariosMov.porId[m.usuario_id] || '—';
+    usuariosMov.porId[m.usuario_id] || usuariosMov.porMov[m.id] || '—';
 
   const handleSort = (field) => {
     if (sortField === field) {
@@ -236,8 +236,7 @@ export default function Ingresos() {
         evento_id: formData.evento_id || null,
         ubicacion: formData.ubicacion,
         detalle: formData.detalle,
-        fecha: formData.fecha,
-        usuario_id: usuarioId
+        fecha: formData.fecha
       }).eq('id', editingId);
 
       if (error) {
