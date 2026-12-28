@@ -117,6 +117,10 @@ export default function Egresos() {
   // Ordenamiento de la tabla
   const [sortField, setSortField] = useState('fecha');
   const [sortDir, setSortDir] = useState('desc');
+  // Operador que registró cada movimiento: { porMov: {movimiento_id: nombre}, porId: {usuario_id: nombre} }
+  const [usuariosMov, setUsuariosMov] = useState({ porMov: {}, porId: {} });
+  const operadorDe = (m) =>
+    usuariosMov.porMov[m.id] || usuariosMov.porId[m.usuario_id] || '—';
 
   const handleSort = (field) => {
     if (sortField === field) {
@@ -179,6 +183,17 @@ export default function Egresos() {
 
     const { data: evs } = await supabase.from('eventos').select('id, nombre').order('nombre');
     setEventosBD(evs || []);
+
+    // Operadores: misma fuente que Reportes (RPC) y, si falta, el usuario_id del movimiento
+    const [{ data: rpcUsr }, { data: usrs }] = await Promise.all([
+      supabase.rpc('get_usuarios_movimientos'),
+      supabase.from('usuarios').select('id, nombre'),
+    ]);
+    const porMov = {};
+    (rpcUsr || []).forEach(r => { if (r.movimiento_id) porMov[r.movimiento_id] = r.nombre_usuario; });
+    const porId = {};
+    (usrs || []).forEach(u => { porId[u.id] = u.nombre; });
+    setUsuariosMov({ porMov, porId });
 
     const { data: conceptosData } = await supabase.from('conceptos').select('*');
     setConceptos(conceptosData || []);
@@ -370,6 +385,7 @@ export default function Egresos() {
       Tipo: tiposTransaccion.find(t => t.value === ing.tipo_transaccion)?.label || '—',
       Ubicación: ubicaciones.find(u => u.value === ing.ubicacion)?.label || '—',
       Detalle: ing.detalle || '—',
+      Operador: operadorDe(ing),
       Templo: ing.templo_id ? templos.find(t => t.id === ing.templo_id)?.nombre || '—' : '—'
     }));
 
@@ -821,6 +837,7 @@ export default function Egresos() {
                 <th className="text-left p-3 text-navy font-bold cursor-pointer select-none hover:bg-gold hover:bg-opacity-20 transition" onClick={() => handleSort('ubicacion')}>Ubicación{flecha('ubicacion')}</th>
                 <th className="text-left p-3 text-navy font-bold cursor-pointer select-none hover:bg-gold hover:bg-opacity-20 transition" onClick={() => handleSort('templo')}>Templo{flecha('templo')}</th>
                 <th className="text-left p-3 text-navy font-bold cursor-pointer select-none hover:bg-gold hover:bg-opacity-20 transition" onClick={() => handleSort('detalle')}>Detalle{flecha('detalle')}</th>
+                <th className="text-left p-3 text-navy font-bold">Operador</th>
                 <th className="text-left p-3 text-navy font-bold">Acciones</th>
               </tr>
             </thead>
@@ -855,6 +872,7 @@ export default function Egresos() {
                         )}
                       </div>
                     </td>
+                    <td className="p-3 text-xs text-gray-600">{operadorDe(ing)}</td>
                     <td className="p-3 flex gap-2">
                       <button
                         onClick={() => handleEditEgreso(ing)}
@@ -875,7 +893,7 @@ export default function Egresos() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="9" className="p-6 text-center text-gray-500">
+                  <td colSpan="10" className="p-6 text-center text-gray-500">
                     No hay egresos con los filtros seleccionados
                   </td>
                 </tr>
